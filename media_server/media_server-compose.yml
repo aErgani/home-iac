@@ -132,13 +132,13 @@ services:
     restart: unless-stopped 
     networks:
       - home_network
-
   warp:
     image: caomingjun/warp
     container_name: warp
     restart: unless-stopped
     environment:
       - WARP_SLEEP=2
+      - BETA_FIX_HOST_CONNECTIVITY=1
     cap_add:
       - NET_ADMIN
     sysctls:
@@ -146,8 +146,14 @@ services:
       - net.ipv4.conf.all.src_valid_mark=1
     volumes:
       - ./warp-data:/var/lib/cloudflare-warp
+    healthcheck:
+      test: ["CMD-SHELL", "curl -4 -fsS -x socks5h://127.0.0.1:1080 https://cloudflare.com | grep -qE 'warp=(plus|on)'"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 20s
     networks:
-      - home_network
+      - the_home_network
 
 networks:
   home_network:
