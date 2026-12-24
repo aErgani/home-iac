@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up app data with restic
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/home-backup.env
+ExecStart=/bin/bash /opt/home-iac/backup/backup.sh
