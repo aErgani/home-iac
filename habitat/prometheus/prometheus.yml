@@ -1,0 +1,80 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - rules.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+        labels: {host: habitat}
+
+  - job_name: node
+    static_configs:
+      - targets: ['192.168.1.123:9100']
+        labels: {host: proxmox}
+      - targets: ['192.168.1.100:9100']
+        labels: {host: oculus}
+      - targets: ['192.168.1.102:9100']
+        labels: {host: habitat}
+
+  - job_name: smart
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['192.168.1.123:9633']
+        labels: {host: proxmox}
+
+  # Often switched off, so nothing alerts on this one being down.
+  - job_name: windows
+    static_configs:
+      - targets: ['192.168.1.105:9182']
+        labels: {host: main-pc}
+
+  - job_name: pve
+    scrape_interval: 30s
+    metrics_path: /pve
+    params:
+      module: [default]
+      cluster: ['1']
+      node: ['1']
+    static_configs:
+      - targets: ['192.168.1.123']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: pve-exporter:9221
+
+  # Router down = home network problem. Router up, internet down = ISP problem.
+  - job_name: ping
+    metrics_path: /probe
+    params:
+      module: [icmp]
+    static_configs:
+      - targets: ['192.168.1.1']
+        labels: {scope: router}
+      - targets: ['1.1.1.1', '8.8.8.8']
+        labels: {scope: internet}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
+
+  # Only serves the latest stored result; the tests run on their own schedule.
+  - job_name: speedtest
+    scrape_interval: 60s
+    metrics_path: /prometheus
+    static_configs:
+      - targets: ['speedtest:80']

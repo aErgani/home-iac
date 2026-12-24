@@ -1,0 +1,70 @@
+# promtool test rules rules_test.yml
+rule_files: [rules.yml]
+evaluation_interval: 15s
+tests:
+  - name: short outage is reported only after recovery
+    interval: 15s
+    input_series:
+      - series: 'probe_success{job="ping", scope="internet", instance="1.1.1.1"}'
+        values: '1x40 0x19 1x60'
+      - series: 'probe_success{job="ping", scope="internet", instance="8.8.8.8"}'
+        values: '1x40 0x19 1x60'
+    alert_rule_test:
+      - {eval_time: 14m, alertname: InternetWasDown, exp_alerts: []}
+      - eval_time: 20m
+        alertname: InternetWasDown
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: 'Internet is back. It was down for about 5m 0s in the last hour.'}
+  - name: one provider failing is not an outage
+    interval: 15s
+    input_series:
+      - series: 'probe_success{job="ping", scope="internet", instance="1.1.1.1"}'
+        values: '0x120'
+      - series: 'probe_success{job="ping", scope="internet", instance="8.8.8.8"}'
+        values: '1x120'
+    alert_rule_test:
+      - {eval_time: 25m, alertname: InternetWasDown, exp_alerts: []}
+  - name: machines
+    interval: 1m
+    input_series:
+      - {series: 'up{job="node", instance="a", host="oculus"}', values: '0x30'}
+      - {series: 'up{job="windows", instance="b", host="main-pc"}', values: '0x30'}
+      - {series: 'pve_up{id="qemu/100"}', values: '0x30'}
+      - {series: 'pve_onboot_status{id="qemu/100", node="pve", type="qemu"}', values: '1x30'}
+      - {series: 'pve_up{id="qemu/101"}', values: '0x30'}
+      - {series: 'pve_onboot_status{id="qemu/101", node="pve", type="qemu"}', values: '0x30'}
+      - {series: 'node_filesystem_avail_bytes{host="oculus", mountpoint="/media/oculus_disk", fstype="exfat"}', values: '5x30'}
+      - {series: 'node_filesystem_size_bytes{host="oculus", mountpoint="/media/oculus_disk", fstype="exfat"}', values: '100x30'}
+      - {series: 'node_filesystem_avail_bytes{host="oculus", mountpoint="/", fstype="ext4"}', values: '50x30'}
+      - {series: 'node_filesystem_size_bytes{host="oculus", mountpoint="/", fstype="ext4"}', values: '100x30'}
+      - {series: 'node_hwmon_temp_celsius{host="proxmox", chip="c", sensor="temp1"}', values: '95x30'}
+      - {series: 'smartctl_device_smart_status{host="proxmox", device="sda"}', values: '0x30'}
+      - {series: 'smartctl_device_smart_status{host="proxmox", device="sdb"}', values: '1x30'}
+    alert_rule_test:
+      - {eval_time: 3m, alertname: TargetDown, exp_alerts: []}
+      - eval_time: 20m
+        alertname: TargetDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: node, instance: a, host: oculus}
+            exp_annotations: {summary: 'No metrics from node (a) for 5 minutes.'}
+      - eval_time: 20m
+        alertname: GuestDown
+        exp_alerts:
+          - exp_labels: {severity: critical, id: qemu/100}
+            exp_annotations: {summary: 'Proxmox guest qemu/100 should be running but is stopped.'}
+      - eval_time: 20m
+        alertname: DiskAlmostFull
+        exp_alerts:
+          - exp_labels: {severity: warning, host: oculus, mountpoint: /media/oculus_disk, fstype: exfat}
+            exp_annotations: {summary: 'oculus: only 5% free on /media/oculus_disk.'}
+      - eval_time: 20m
+        alertname: HighTemperature
+        exp_alerts:
+          - exp_labels: {severity: critical, host: proxmox}
+            exp_annotations: {summary: 'proxmox: hottest sensor at 95°C for 5 minutes.'}
+      - eval_time: 20m
+        alertname: DriveFailing
+        exp_alerts:
+          - exp_labels: {severity: critical, host: proxmox, device: sda}
+            exp_annotations: {summary: 'proxmox: drive sda fails its SMART health check. Back it up now.'}

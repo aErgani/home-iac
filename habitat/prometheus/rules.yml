@@ -1,0 +1,71 @@
+groups:
+  - name: internet
+    rules:
+      - record: internet:up
+        expr: max(probe_success{job="ping", scope="internet"})
+
+      # Telegram can't be reached during an outage, so this reports it afterwards.
+      - alert: InternetWasDown
+        expr: (sum_over_time((1 - internet:up)[1h:15s]) * 15 > 60) and (internet:up == 1)
+        labels: {severity: warning}
+        annotations:
+          summary: 'Internet is back. It was down for about {{ $value | humanizeDuration }} in the last hour.'
+
+  - name: machines
+    rules:
+      - alert: TargetDown
+        expr: up{job!="windows"} == 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: 'No metrics from {{ $labels.job }} ({{ $labels.instance }}) for 5 minutes.'
+
+      - alert: GuestDown
+        expr: (pve_up{id=~"(qemu|lxc)/.*"} == 0) and on (id) (pve_onboot_status == 1)
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: 'Proxmox guest {{ $labels.id }} should be running but is stopped.'
+
+      - alert: DiskAlmostFull
+        expr: |
+          100 * node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|iso9660|fuse.*"}
+            / node_filesystem_size_bytes < 10
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: '{{ $labels.host }}: only {{ $value | printf "%.0f" }}% free on {{ $labels.mountpoint }}.'
+
+      - alert: WindowsDiskAlmostFull
+        expr: 100 * windows_logical_disk_free_bytes{volume=~"[A-Z]:"} / windows_logical_disk_size_bytes < 10
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: '{{ $labels.host }}: only {{ $value | printf "%.0f" }}% free on {{ $labels.volume }}'
+
+      - alert: MemoryAlmostFull
+        expr: 100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 5
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: '{{ $labels.host }}: only {{ $value | printf "%.0f" }}% memory available.'
+
+      - alert: HighTemperature
+        expr: max by (host) (node_hwmon_temp_celsius{host="proxmox"}) > 90
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: '{{ $labels.host }}: hottest sensor at {{ $value | printf "%.0f" }}°C for 5 minutes.'
+
+      - alert: DriveFailing
+        expr: smartctl_device_smart_status == 0
+        labels: {severity: critical}
+        annotations:
+          summary: '{{ $labels.host }}: drive {{ $labels.device }} fails its SMART health check. Back it up now.'
+
+      - alert: DriveWornOut
+        expr: smartctl_device_percentage_used > 90
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: '{{ $labels.host }}: SSD {{ $labels.device }} has used {{ $value }}% of its rated life.'

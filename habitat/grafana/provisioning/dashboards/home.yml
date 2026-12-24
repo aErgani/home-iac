@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: habitat
+    type: file
+    options:
+      path: /etc/grafana/dashboards

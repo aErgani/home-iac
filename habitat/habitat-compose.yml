@@ -1,0 +1,96 @@
+version: "3.8"
+
+# Monitoring stack for the habitat VM. Secrets live in /etc/habitat, see README.md.
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: prometheus
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=90d'
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    ports:
+      - '9090:9090'
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    container_name: alertmanager
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - /etc/habitat/telegram:/etc/alertmanager/telegram:ro
+      - alertmanager_data:/alertmanager
+    ports:
+      - '127.0.0.1:9093:9093'
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    container_name: grafana
+    restart: unless-stopped
+    environment:
+      - GF_SECURITY_ADMIN_USER=ergani
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/etc/grafana/dashboards/home.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - '3000:3000'
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.30.0
+    container_name: blackbox
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/blackbox/blackbox.yml'
+    volumes:
+      - ./blackbox.yml:/etc/blackbox/blackbox.yml:ro
+
+  pve-exporter:
+    image: prompve/prometheus-pve-exporter:3.12.0
+    container_name: pve-exporter
+    restart: unless-stopped
+    env_file: /etc/habitat/pve.env
+
+  speedtest:
+    image: linuxserver/speedtest-tracker:1.15.3
+    container_name: speedtest
+    restart: unless-stopped
+    env_file: /etc/habitat/speedtest.env
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Istanbul
+      - DISPLAY_TIMEZONE=Europe/Istanbul
+      - APP_URL=http://192.168.1.102:8080
+      - DB_CONNECTION=sqlite
+      - SPEEDTEST_SCHEDULE=17 */6 * * *
+    volumes:
+      - speedtest_data:/config
+    ports:
+      - '8080:80'
+
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    container_name: node-exporter
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    command:
+      - '--path.rootfs=/host'
+    volumes:
+      - /:/host:ro,rslave
+
+volumes:
+  prometheus_data:
+  alertmanager_data:
+  grafana_data:
+  speedtest_data:

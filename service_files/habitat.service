@@ -1,0 +1,16 @@
+[Unit]
+Description=Habitat Monitoring Service
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=root
+
+WorkingDirectory=/opt/home-iac/habitat
+ExecStart=/bin/docker-compose -f habitat-compose.yml up -d
+ExecStop=/bin/docker-compose -f habitat-compose.yml down
+
+[Install]
+WantedBy=multi-user.target
