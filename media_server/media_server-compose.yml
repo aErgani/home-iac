@@ -147,13 +147,13 @@ services:
     volumes:
       - ./warp-data:/var/lib/cloudflare-warp
     healthcheck:
-      test: ["CMD-SHELL", "curl -4 -fsS -x socks5h://127.0.0.1:1080 https://cloudflare.com | grep -qE 'warp=(plus|on)'"]
+      test: ["CMD-SHELL", "curl -4 -fsS -x socks5h://127.0.0.1:1080 https://cloudflare.com/cdn-cgi/trace | grep -qE 'warp=(plus|on)'"]
       interval: 30s
       timeout: 15s
       retries: 3
       start_period: 20s
     networks:
-      - the_home_network
+      - home_network
 
 networks:
   home_network:
