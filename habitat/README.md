@@ -107,6 +107,20 @@ Invoke-WebRequest https://github.com/prometheus-community/windows_exporter/relea
 msiexec /i $msi --% ENABLED_COLLECTORS=cpu,gpu,logical_disk,memory,net,os,system ADDLOCAL=FirewallException REMOTE_ADDR=192.168.1.102
 ```
 
+## 5. Morning report
+
+Sends the date, weather and exchange rates to the Telegram chat at 06:00 every day.
+
+```bash
+echo 'REPORT_CITY=Istanbul' | sudo tee /etc/habitat/morning-report.env    # your city in Turkey
+sudo systemctl link /opt/home-iac/service_files/morning-report.service
+sudo systemctl enable --now /opt/home-iac/service_files/morning-report.timer
+sudo systemctl start morning-report    # sends one now
+```
+
+If one doesn't arrive: `sudo journalctl -u morning-report`. To print a report without sending it:
+`REPORT_CITY=Istanbul python3 habitat/morning_report/morning_report.py --dry-run`
+
 ## Checking changes
 
 ```bash

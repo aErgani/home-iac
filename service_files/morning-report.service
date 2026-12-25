@@ -1,0 +1,12 @@
+[Unit]
+Description=Send the morning report to Telegram
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+EnvironmentFile=/etc/habitat/morning-report.env
+LoadCredential=token:/etc/habitat/telegram/token
+LoadCredential=chat_id:/etc/habitat/telegram/chat_id
+ExecStart=/usr/bin/python3 /opt/home-iac/habitat/morning_report/morning_report.py
