@@ -109,7 +109,7 @@ msiexec /i $msi --% ENABLED_COLLECTORS=cpu,gpu,logical_disk,memory,net,os,system
 
 ## 5. Morning report
 
-Sends the date, weather and exchange rates to the Telegram chat at 06:00 every day.
+Sends the date, weather, exchange rates and the day's menu to the Telegram chat at 06:00 every day.
 
 ```bash
 echo 'REPORT_CITY=Istanbul' | sudo tee /etc/habitat/morning-report.env    # your city in Turkey
@@ -120,6 +120,10 @@ sudo systemctl start morning-report    # sends one now
 
 If one doesn't arrive: `sudo journalctl -u morning-report`. To print a report without sending it:
 `REPORT_CITY=Istanbul python3 habitat/morning_report/morning_report.py --dry-run`
+
+The menu comes from `morning_report/menu.json`, a copy of the Bizim Sofra plan for 2026-12-28 to
+2027-12-26. Changes made in the app don't reach it: export the file again, or edit the day by hand.
+Days outside the file are sent without a menu.
 
 ## Checking changes
 

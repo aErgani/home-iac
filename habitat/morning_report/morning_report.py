@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 GRAMS_PER_OUNCE = 31.1034768
+MENU_FILE = Path(__file__).with_name("menu.json")
 RETRY_DELAYS = (10, 30, 60)  # seconds; covers a short internet drop
 
 # https://open-meteo.com/en/docs (WMO weather codes)
@@ -116,6 +117,24 @@ def money():
     return f"💵 USD: {usd:,.2f} TRY\n💶 EUR: {eur:,.2f} TRY\n🥇 Gram gold: {gold:,.2f} TRY"
 
 
+def menu(today):
+    """Today's meals, or None when the menu doesn't cover the date."""
+    day = json.loads(MENU_FILE.read_text(encoding="utf-8")).get(f"{today:%Y-%m-%d}")
+    if day is None:
+        print(f"no menu for {today:%Y-%m-%d}", file=sys.stderr)
+        return None
+    lines = ["🍽️ Today's menu"]
+    for meal in ("breakfast", "dinner", "dessert"):
+        if meal not in day:
+            continue
+        dish = day[meal]
+        time_needed = "ready from yesterday" if dish.get("leftover") else f"{dish['minutes']} min"
+        lines.append(f"{meal.capitalize()}: {dish['name']} ({time_needed})")
+        if dish.get("sides"):
+            lines.append(f"Sides: {', '.join(dish['sides'])}")
+    return "\n".join(lines)
+
+
 def section(name, action, fallback):
     """One broken source must not stop the rest of the report."""
     try:
@@ -129,11 +148,13 @@ def build_report(city):
     today = datetime.now()
     hijri = section("hijri date", lambda: hijri_date(today), None)
     date = f"{ordinal(today.day)} of {today:%B %Y}" + (f", {hijri}" if hijri else "")
-    return "\n\n".join((
+    parts = (
         f"Good morning, Today is {date}",
         section("weather", lambda: weather(city), "🌡️ Weather is unavailable today"),
         section("rates", money, "💵 Exchange rates are unavailable today"),
-    ))
+        section("menu", lambda: menu(today), "🍽️ Menu is unavailable today"),
+    )
+    return "\n\n".join(part for part in parts if part)
 
 
 def send(text):
