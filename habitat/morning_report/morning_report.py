@@ -12,6 +12,8 @@ from pathlib import Path
 
 GRAMS_PER_OUNCE = 31.1034768
 MENU_FILE = Path(__file__).with_name("menu.json")
+PRAYER_DISTRICT = "17866"  # Başakşehir, from https://ezanvakti.emushaf.net/ilceler/539
+PRAYER_LOCATION = {"latitude": 41.106, "longitude": 28.791}
 RETRY_DELAYS = (10, 30, 60)  # seconds; covers a short internet drop
 
 # https://open-meteo.com/en/docs (WMO weather codes)
@@ -117,6 +119,34 @@ def money():
     return f"💵 USD: {usd:,.2f} TRY\n💶 EUR: {eur:,.2f} TRY\n🥇 Gram gold: {gold:,.2f} TRY"
 
 
+def diyanet_times(today):
+    """Diyanet's published times for the district."""
+    days = request_json(f"https://ezanvakti.emushaf.net/vakitler/{PRAYER_DISTRICT}")
+    day = next(d for d in days if d["MiladiTarihKisa"] == f"{today:%d.%m.%Y}")
+    return [day[key] for key in ("Imsak", "Gunes", "Ogle", "Ikindi", "Aksam", "Yatsi")]
+
+
+def calculated_times(today):
+    """Fallback: calculated with Diyanet's method, within a minute or two of the published times."""
+    query = urllib.parse.urlencode({**PRAYER_LOCATION, "method": 13, "timezonestring": "Europe/Istanbul"})
+    times = request_json(f"https://api.aladhan.com/v1/timings/{today:%d-%m-%Y}?{query}")["data"]["timings"]
+    # Aladhan's own "Imsak" is 10 minutes before Fajr; Diyanet's imsak is Fajr.
+    return [times[key] for key in ("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")]
+
+
+def prayer_times(today):
+    for source in (diyanet_times, calculated_times):
+        try:
+            times = source(today)
+            break
+        except Exception as error:
+            print(f"{source.__name__} failed: {error!r}", file=sys.stderr)
+    else:
+        raise RuntimeError("no source for prayer times")
+    names = ("İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı")
+    return "🕌 Prayer times in Başakşehir\n" + "\n".join(f"{n}: {t}" for n, t in zip(names, times))
+
+
 def menu(today):
     """Today's meals, or None when the menu doesn't cover the date."""
     day = json.loads(MENU_FILE.read_text(encoding="utf-8")).get(f"{today:%Y-%m-%d}")
@@ -151,6 +181,7 @@ def build_report(city):
     parts = (
         f"Good morning, Today is {date}",
         section("weather", lambda: weather(city), "🌡️ Weather is unavailable today"),
+        section("prayer times", lambda: prayer_times(today), "🕌 Prayer times are unavailable today"),
         section("rates", money, "💵 Exchange rates are unavailable today"),
         section("menu", lambda: menu(today), "🍽️ Menu is unavailable today"),
     )

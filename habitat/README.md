@@ -109,7 +109,8 @@ msiexec /i $msi --% ENABLED_COLLECTORS=cpu,gpu,logical_disk,memory,net,os,system
 
 ## 5. Morning report
 
-Sends the date, weather, exchange rates and the day's menu to the Telegram chat at 06:00 every day.
+Sends the date, weather, Başakşehir prayer times, exchange rates and the day's menu to the Telegram
+chat at 06:00 every day.
 
 ```bash
 echo 'REPORT_CITY=Istanbul' | sudo tee /etc/habitat/morning-report.env    # your city in Turkey
